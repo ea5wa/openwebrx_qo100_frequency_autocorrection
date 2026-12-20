@@ -10,12 +10,7 @@ Lo uso en mi receptor público **[sdr.ea5wa.com](https://sdr.ea5wa.com)**. Expli
 
 ## Cómo funciona
 
-```
-RTL-SDR → rtl_tcp (:1234) → qo100_lock.py (127.0.0.1:1235) → OpenWebRX
-                                   │
-                    mide la baliza en el IQ y corrige
-                    la frecuencia que se envía al dongle
-```
+![Esquema del sistema](docs/arquitectura_es.svg)
 
 1. El proxy se coloca entre OpenWebRX y `rtl_tcp` y pasa las muestras IQ sin tocarlas.
 2. Cada 30 s captura 1 s de IQ y mide la **baliza BPSK central de 10489,750 MHz**. Eleva la señal al cuadrado, lo que elimina la modulación BPSK y deja una portadora pura al doble del error, que una FFT larga sitúa con precisión de pocos Hz.
@@ -154,6 +149,8 @@ Cheap LNBs and RTL-SDR dongles drift with temperature: a few ppm on the 9750 MHz
 Running on my public receiver **[sdr.ea5wa.com](https://sdr.ea5wa.com)**.
 
 ### How it works
+
+![System diagram](docs/architecture_en.svg)
 
 The proxy sits between OpenWebRX and `rtl_tcp` and passes IQ samples through untouched. Every 30 s it captures 1 s of IQ and measures the **central BPSK beacon at 10489.750 MHz**. Squaring the signal removes the BPSK modulation and leaves a pure carrier at twice the frequency error, which a long FFT locates to within a few Hz. If the error exceeds 50 Hz, the correction is added to the frequency OpenWebRX asks the dongle for. OpenWebRX is unaware of it and nothing needs restarting.
 
