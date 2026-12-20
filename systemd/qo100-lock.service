@@ -1,0 +1,16 @@
+[Unit]
+Description=Proxy rtl_tcp con enganche a la baliza QO-100 (openwebrx_qo100_frequency_autocorrection)
+After=network-online.target
+Wants=network-online.target
+Before=openwebrx.service
+
+[Service]
+EnvironmentFile=-/etc/default/qo100-lock
+ExecStart=/usr/bin/python3 /opt/qo100-lock/qo100_lock.py
+Restart=always
+RestartSec=5
+DynamicUser=yes
+StateDirectory=qo100-lock
+
+[Install]
+WantedBy=multi-user.target
