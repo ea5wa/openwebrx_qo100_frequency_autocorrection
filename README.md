@@ -89,6 +89,47 @@ El instalador añade además un *drop-in* a `openwebrx.service` para que OpenWeb
 - `rtl_tcp` admite un solo cliente. Mientras OpenWebRX está conectado, no puedes usar el dongle desde otro programa.
 - Rangos válidos de sample rate del RTL2832U: 225–300 kS/s y 900 kS/s–3,2 MS/s. Los valores intermedios se rechazan sin avisar.
 
+## Usar el RTL-SDR en local (SDR Console, SDR#…)
+
+`rtl_tcp` tiene el dongle ocupado todo el tiempo. Para usarlo directamente con otro programa en la máquina donde está enchufado, hay que liberarlo y, al terminar, devolvérselo a OpenWebRX.
+
+### 1. Parar OpenWebRX y el proxy
+
+En la máquina de OpenWebRX. Así no se queda reintentando conectar mientras usas el dongle:
+
+```bash
+sudo systemctl stop openwebrx qo100-lock
+```
+
+### 2. Parar `rtl_tcp`
+
+En la máquina donde está enchufado el RTL-SDR. Depende de cómo lo arranques:
+
+| Cómo corre `rtl_tcp` | Para pararlo |
+|---|---|
+| En una ventana (Windows o Linux) | Ciérrala o pulsa **Ctrl+C** |
+| Windows, como tarea programada | `Stop-ScheduledTask "NOMBRE_DE_LA_TAREA"; Stop-Process -Name rtl_tcp -ErrorAction SilentlyContinue` (PowerShell como administrador) |
+| Linux, como servicio de systemd | `sudo systemctl stop rtl_tcp` (o el nombre de tu servicio) |
+| Linux, lanzado a mano en segundo plano | `pkill rtl_tcp` |
+
+Si al parar una tarea programada de Windows `rtl_tcp` sigue vivo, el `Stop-Process` lo cierra. Así el dongle queda realmente libre.
+
+### 3. Usar el dongle en local
+
+Abre SDR Console, SDR# o el programa que quieras. El RTL-SDR ya está disponible.
+
+### 4. Devolverlo a OpenWebRX
+
+Cierra el programa local, arranca de nuevo `rtl_tcp` como lo hagas normalmente (por ejemplo `Start-ScheduledTask "NOMBRE_DE_LA_TAREA"` o `sudo systemctl start rtl_tcp`) y, después, en la máquina de OpenWebRX:
+
+```bash
+sudo systemctl start qo100-lock openwebrx
+```
+
+El orden importa: primero `rtl_tcp` y después el proxy y OpenWebRX. Si arrancas OpenWebRX con `rtl_tcp` parado, se quedará esperando a que el proxy responda, y el proxy esperará a `rtl_tcp`. En cuanto `rtl_tcp` vuelva, todo se conecta solo. Mientras tanto, el comando `systemctl start` se quedará esperando sin devolver el control; es normal (puedes añadir `--no-block` para que no espere).
+
+La corrección de frecuencia guardada se conserva, así que al volver la baliza aparece directamente en su sitio.
+
 ## Desinstalar
 
 ```bash
@@ -144,6 +185,27 @@ Watch it lock: `journalctl -u qo100-lock -f`
 Settings live in `/etc/default/qo100-lock` (see the table above): `QO100_UPSTREAM`, `QO100_LISTEN`, `QO100_LNB_LO`, `QO100_INTERVAL`, `QO100_THRESHOLD`. After editing, run `sudo systemctl restart qo100-lock`.
 
 The installer also adds a drop-in to `openwebrx.service` so that OpenWebRX waits for the proxy before starting.
+
+### Using the RTL-SDR locally (SDR Console, SDR#…)
+
+`rtl_tcp` keeps the dongle busy. To use it directly with another program on the machine it is plugged into:
+
+1. **Stop OpenWebRX and the proxy** on the OpenWebRX machine:
+   ```bash
+   sudo systemctl stop openwebrx qo100-lock
+   ```
+2. **Stop `rtl_tcp`** on the machine with the dongle:
+   - In a window: close it or press **Ctrl+C**.
+   - Windows scheduled task (PowerShell as administrator): `Stop-ScheduledTask "TASK_NAME"; Stop-Process -Name rtl_tcp -ErrorAction SilentlyContinue`
+   - Linux systemd service: `sudo systemctl stop rtl_tcp` (or your service name).
+   - Linux background process: `pkill rtl_tcp`.
+3. **Use the dongle locally** with SDR Console, SDR# or any other program.
+4. **Give it back to OpenWebRX:** close the local program, start `rtl_tcp` again the way you normally do, and then run:
+   ```bash
+   sudo systemctl start qo100-lock openwebrx
+   ```
+
+Start `rtl_tcp` first. If OpenWebRX starts while `rtl_tcp` is down, it waits for the proxy, and the proxy waits for `rtl_tcp`, so everything connects on its own as soon as `rtl_tcp` is back. Meanwhile `systemctl start` will not return; that is expected (add `--no-block` if you don't want it to wait). The saved frequency correction is kept.
 
 ### Uninstall
 
