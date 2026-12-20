@@ -2,7 +2,7 @@
 
 **Español** · [English](#english)
 
-Enganche automático a la baliza de QO-100 para [OpenWebRX](https://github.com/jketterl/openwebrx) / [OpenWebRX+](https://github.com/luarvique/openwebrx) con un RTL-SDR servido por `rtl_tcp`.
+Estabilización automática en frecuencia mediante enganche a la baliza PSK Intermedia del satélite QO-100 para [OpenWebRX](https://github.com/jketterl/openwebrx) / [OpenWebRX+](https://github.com/luarvique/openwebrx) con un RTL-SDR servido por `rtl_tcp`.
 
 Los LNB y los RTL-SDR económicos derivan con la temperatura: unas pocas ppm del oscilador de 9750 MHz se convierten en kHz en la bajada, y la baliza se va moviendo por la cascada a lo largo del día. SDR Console lo resuelve con su *beacon lock*, pero OpenWebRX no tiene nada parecido. Este pequeño proxy lo añade.
 
