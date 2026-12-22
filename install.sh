@@ -38,7 +38,8 @@ if systemctl list-unit-files openwebrx.service >/dev/null 2>&1; then
   install -m 644 "$DIR/systemd/openwebrx-wait-qo100-lock.conf" /etc/systemd/system/openwebrx.service.d/wait-qo100-lock.conf
 fi
 systemctl daemon-reload
-systemctl enable --now qo100-lock
+systemctl enable qo100-lock
+systemctl restart qo100-lock
 sleep 3
 systemctl --no-pager --lines=5 status qo100-lock || true
 
