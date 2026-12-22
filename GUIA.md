@@ -181,7 +181,7 @@ En *General settings*, pon tu indicativo, ubicación y locator. En la sección *
 
 La corrección automática busca la baliza en un margen de ±5 kHz. Un RTL-SDR genérico suele estar desviado bastante más (en mi caso, 34 kHz), así que primero hay que hacer una calibración gruesa a mano:
 
-1. En *SDR devices and profiles*, crea un dispositivo de tipo **RTL-SDR device (via rtl_tcp)** con *Remote IP and Port* = **192.168.1.100:1234** (directo, todavía sin la corrección).
+1. En *SDR devices and profiles*, crea un dispositivo de tipo **RTL-SDR device (via rtl_tcp)** con *Remote IP and Port* = **192.168.1.100:1234**. ⚠️ **Es temporal:** conecta directo a rtl_tcp, sin la corrección, solo para calibrar. En el paso 5.3 lo cambiarás.
 1. Crea un perfil con *Center frequency* **10,4898 GHz**, *Sample rate* **960 kS/s** y, en las opciones adicionales, *Oscillator offset* **−9,75 GHz**.
 1. Abre el receptor, busca la baliza central (dos lóbulos con un hueco en medio, cerca de 10489,750) y haz clic en el hueco. Apunta la frecuencia que marca.
 1. Calcula la corrección: **ppm = −(frecuencia medida − 10489,750 MHz) ÷ 739,75 MHz × 1.000.000**. Ejemplo: si la ves en 10489,784, la diferencia es +0,034 MHz y salen **−46 ppm**.
@@ -189,7 +189,7 @@ La corrección automática busca la baliza en un margen de ±5 kHz. Un RTL-SDR g
 
 ### 5.3 Activar la corrección automática
 
-1. En el dispositivo, cambia *Remote IP and Port* a **127.0.0.1:1235**.
+1. En el dispositivo, cambia *Remote IP and Port* a **127.0.0.1:1235**. ✅ **Es el valor definitivo y así debe quedar.** Si se queda en el 1234, OpenWebRX funciona pero **sin corrección automática**.
 1. Comprueba que el *Oscillator offset* es **exactamente −9,75 GHz**, sin ajustes finos: de eso se encarga ahora el programa. Revisa **tanto el dispositivo como el perfil**, porque el valor del perfil manda sobre el del dispositivo.
 1. Pulsa *Apply and save*.
 
