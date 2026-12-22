@@ -48,6 +48,8 @@ Después, en OpenWebRX (*Settings → SDR devices and profiles*):
 | Perfil | Center frequency | Unos kHz **apartada** de 10489,750 MHz, para alejar la baliza del pico de DC del RTL |
 | Perfil | Sample rate | 0,96 o 1,024 MS/s |
 
+> **Importante: el Oscillator offset tiene que ser exactamente el LO del LNB en negativo** (−9,75 GHz, o `-QO100_LNB_LO`). No metas en él ningún ajuste fino: de eso se encarga el proxy. Si el offset no coincide, el proxy centrará la baliza en su referencia y OpenWebRX la mostrará desplazada justo en esa diferencia. Ojo también: **el offset del perfil manda sobre el del dispositivo**, así que revisa los dos.
+
 Comprueba que se engancha:
 
 ```bash
@@ -174,6 +176,8 @@ Then in OpenWebRX (*Settings → SDR devices and profiles*):
 - **Profile:** oscillator offset **−9.75 GHz** (negative: OpenWebRX computes *center + offset = SDR frequency*).
 - **Profile:** set the center frequency a few kHz away from 10489.750 MHz, to keep the beacon off the RTL's DC spike.
 - **Profile:** sample rate 0.96 or 1.024 MS/s.
+
+> **Important: the oscillator offset must be exactly the LNB LO, negative** (−9.75 GHz, or `-QO100_LNB_LO`). Don't put any fine tuning into it, because the proxy does that. If it doesn't match, the proxy centers the beacon in its own reference and OpenWebRX shows it shifted by exactly that difference. Note that **the profile's offset overrides the device's**, so check both.
 
 Watch it lock: `journalctl -u qo100-lock -f`
 
