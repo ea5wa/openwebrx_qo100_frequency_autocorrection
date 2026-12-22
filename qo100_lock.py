@@ -11,7 +11,9 @@ Que hace:
 - Cada INTERVAL segundos captura 1 s de IQ y mide la baliza BPSK central de
   10489,750 MHz. Para medirla con precision eleva la senal al cuadrado, lo que
   elimina la modulacion BPSK y deja una portadora pura al doble del error.
-- Si el error supera THRESHOLD Hz, corrige la frecuencia que se envia al dongle.
+- Si el error supera THRESHOLD Hz, desplaza en frecuencia las muestras IQ que
+  entrega a OpenWebRX (mezcla digital con precision de 1 Hz). No retoca la
+  sintonia del dongle: el R820T solo sintoniza en saltos de unos 440 Hz.
   OpenWebRX no se entera y no hay que reiniciar nada.
 - Guarda la correccion en STATE_FILE y la reutiliza al reiniciar.
 
@@ -48,7 +50,7 @@ INTERVAL = 30                          # s entre medidas
 THRESHOLD = 50                         # Hz: no corregir por debajo
 SEARCH = 5000                          # Hz: margen de busqueda alrededor de la baliza
 CONFIRM_ABOVE = 1000                   # Hz: saltos mayores requieren 2 medidas coherentes
-MAX_CORR = 30000                       # Hz: correccion maxima admitida
+MAX_CORR = 20000                       # Hz: correccion maxima admitida
 CAPTURE_S = 1.0                        # s de IQ por medida
 MIN_SNR_DB = 20.0                      # calidad minima de la medida
 STATE_FILE = os.environ.get("STATE_DIRECTORY", "/var/lib/qo100-lock") + "/state.json"
@@ -139,6 +141,35 @@ def measure(z, fs, req_freq):
     return f2 / 2.0, snr
 
 
+class Rotator:
+    """Desplaza en frecuencia un flujo IQ de 8 bits sin signo (rtl_tcp), con fase continua."""
+
+    def __init__(self):
+        self.shift = 0.0      # Hz que se suman a todas las senales
+        self.phase = 0.0
+        self.odd = b""        # byte suelto entre bloques (I sin su Q)
+
+    def process(self, data, fs):
+        if self.odd:
+            data = self.odd + data
+            self.odd = b""
+        if len(data) % 2:
+            self.odd = data[-1:]
+            data = data[:-1]
+        if not data or self.shift == 0.0 or not fs:
+            return data
+        x = np.frombuffer(data, dtype=np.uint8).astype(np.float32) - 127.5
+        z = x[0::2] + 1j * x[1::2]
+        n = len(z)
+        w = 2.0 * np.pi * self.shift / fs
+        z = z * np.exp(1j * (self.phase + w * np.arange(n))).astype(np.complex64)
+        self.phase = (self.phase + w * n) % (2.0 * np.pi)
+        out = np.empty(2 * n, dtype=np.uint8)
+        out[0::2] = np.clip(np.rint(z.real + 127.5), 0, 255)
+        out[1::2] = np.clip(np.rint(z.imag + 127.5), 0, 255)
+        return out.tobytes()
+
+
 class Session:
     def __init__(self, client, upstream, state):
         self.client = client
@@ -155,6 +186,8 @@ class Session:
         self.cap_need = 0
         self.cap_done = threading.Event()
         self.rx_total = 0
+        self.rot = Rotator()
+        self.rot.shift = -state.corr
 
     # ---------- utilidades ----------
     def close(self):
@@ -177,8 +210,7 @@ class Session:
             self.up.sendall(struct.pack(">BI", cmd, int(param) & 0xFFFFFFFF))
 
     def tune(self):
-        f = int(round(self.req_freq + self.state.corr))
-        self.send_cmd(CMD_SET_FREQ, f)
+        self.send_cmd(CMD_SET_FREQ, int(self.req_freq))
         self.gen += 1
         self.last_tune = time.time()
 
@@ -189,17 +221,18 @@ class Session:
                 data = self.up.recv(262144)
                 if not data:
                     break
-                self.client.sendall(data)
+                raw = data
+                self.client.sendall(self.rot.process(data, self.fs))
                 if self.cap_need > 0:
                     with self.cap_lock:
                         if self.cap_need > 0:
                             start = (self.rx_total % 2) if not self.cap_buf else 0
-                            take = data[start:start + self.cap_need]
+                            take = raw[start:start + self.cap_need]
                             self.cap_buf += take
                             self.cap_need -= len(take)
                             if self.cap_need <= 0:
                                 self.cap_done.set()
-                self.rx_total += len(data)
+                self.rx_total += len(raw)
         except OSError:
             pass
         finally:
@@ -261,11 +294,12 @@ class Session:
             if z is None:
                 continue
             try:
-                err, snr = measure(z, self.fs, self.req_freq)
+                meas, snr = measure(z, self.fs, self.req_freq)
+                err = None if meas is None else meas - self.state.corr
             except Exception as e:
                 log.warning("Error midiendo: %s", e)
                 continue
-            if err is None:
+            if meas is None:
                 log.info("Sin medida: %s", snr)
                 continue
             if snr < MIN_SNR_DB:
@@ -282,17 +316,14 @@ class Session:
                     next_t = time.time() + 5
                     continue
             self.state.pending = None
-            new = self.state.corr + err
+            new = meas
             if abs(new) > MAX_CORR:
                 log.warning("Correccion %+.0f Hz fuera de limites; ignorada", new)
                 continue
             self.state.corr = new
+            self.rot.shift = -new
             self.state.save()
             log.info("Deriva %+.0f Hz (SNR %.0f dB): correccion total %+.0f Hz", err, snr, new)
-            try:
-                self.tune()
-            except OSError:
-                break
 
     def run(self):
         threads = [threading.Thread(target=f, daemon=True)

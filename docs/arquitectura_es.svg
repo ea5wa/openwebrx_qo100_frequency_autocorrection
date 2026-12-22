@@ -22,10 +22,10 @@
 </g>
 <g fill="none" stroke="#5b6573" stroke-width="1.6" marker-end="url(#ar)">
 <path d="M155 147 L155 226"/><path d="M260 270 C 330 270, 320 125, 396 125"/><path d="M515 165 L515 226"/><path d="M630 270 L726 270"/></g>
-<g font-size="12" fill="#5b6573"><text x="163" y="192">USB</text><text x="298" y="218" text-anchor="end">IQ 8 bits</text><text x="523" y="200">IQ</text><text x="660" y="262">web</text></g>
-<path d="M400 152 C 345 152, 330 298, 266 298" fill="none" stroke="#b35c00" stroke-width="1.8" stroke-dasharray="5 3" marker-end="url(#ar2)"/><text x="296" y="336" font-size="12" font-weight="600" fill="#b35c00">sintonía + corrección</text>
+<g font-size="12" fill="#5b6573"><text x="163" y="192">USB</text><text x="298" y="218" text-anchor="end">IQ 8 bits</text><text x="523" y="200">IQ corregido</text><text x="660" y="262">web</text></g>
+<path d="M400 152 C 345 152, 330 298, 266 298" fill="none" stroke="#b35c00" stroke-width="1.8" stroke-dasharray="5 3" marker-end="url(#ar2)"/><text x="296" y="336" font-size="12" font-weight="600" fill="#b35c00">sintonía</text>
 <rect x="20" y="368" width="860" height="84" rx="10" fill="#fff8ee" stroke="#ecc98f"/>
 <circle cx="44" cy="394" r="5" fill="#d07a12"/><text x="58" y="399" font-size="13.5" fill="#1d232b">Cada 30 s: 1 s de IQ → BPSK² → FFT → error en Hz</text>
-<circle cx="44" cy="420" r="5" fill="#d07a12"/><text x="58" y="425" font-size="13.5" fill="#1d232b">Si |error| > 50 Hz: frecuencia pedida + corrección → dongle</text>
+<circle cx="44" cy="420" r="5" fill="#d07a12"/><text x="58" y="425" font-size="13.5" fill="#1d232b">Si |error| > 50 Hz: desplaza el IQ en frecuencia (mezcla digital, 1 Hz)</text>
 <text x="58" y="444" font-size="12" fill="#7a5c2e" font-style="italic">La baliza PSK de 10489,750 MHz se usa como referencia para compensar la deriva del LNB y del dongle</text>
 </svg>

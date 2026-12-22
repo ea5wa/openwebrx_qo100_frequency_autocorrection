@@ -14,7 +14,7 @@ Lo uso en mi receptor público **[sdr.ea5wa.com](https://sdr.ea5wa.com)**. Expli
 
 1. El proxy se coloca entre OpenWebRX y `rtl_tcp` y pasa las muestras IQ sin tocarlas.
 2. Cada 30 s captura 1 s de IQ y mide la **baliza BPSK central de 10489,750 MHz**. Eleva la señal al cuadrado, lo que elimina la modulación BPSK y deja una portadora pura al doble del error, que una FFT larga sitúa con precisión de pocos Hz.
-3. Si el error supera 50 Hz, suma la corrección a la frecuencia que OpenWebRX pide al dongle. OpenWebRX no se entera y no hay que reiniciar nada.
+3. Si el error supera 50 Hz, **desplaza en frecuencia las muestras IQ** que entrega a OpenWebRX, con una mezcla digital con precisión de 1 Hz. No retoca la sintonía del dongle, porque el R820T solo sintoniza en saltos de unos 440 Hz y el ajuste fino no se aplicaría. OpenWebRX no se entera y no hay que reiniciar nada. El coste es de alrededor de un 3 % de CPU de un núcleo a 1 MS/s.
 
 Protecciones incluidas:
 - **Umbral de 50 Hz:** no corrige por menos.
@@ -152,7 +152,7 @@ Running on my public receiver **[sdr.ea5wa.com](https://sdr.ea5wa.com)**.
 
 ![System diagram](docs/architecture_en.svg)
 
-The proxy sits between OpenWebRX and `rtl_tcp` and passes IQ samples through untouched. Every 30 s it captures 1 s of IQ and measures the **central BPSK beacon at 10489.750 MHz**. Squaring the signal removes the BPSK modulation and leaves a pure carrier at twice the frequency error, which a long FFT locates to within a few Hz. If the error exceeds 50 Hz, the correction is added to the frequency OpenWebRX asks the dongle for. OpenWebRX is unaware of it and nothing needs restarting.
+The proxy sits between OpenWebRX and `rtl_tcp` and passes IQ samples through untouched. Every 30 s it captures 1 s of IQ and measures the **central BPSK beacon at 10489.750 MHz**. Squaring the signal removes the BPSK modulation and leaves a pure carrier at twice the frequency error, which a long FFT locates to within a few Hz. If the error exceeds 50 Hz, the proxy **frequency-shifts the IQ samples** it hands to OpenWebRX (digital mixing, 1 Hz resolution). It does not retune the dongle, because the R820T only tunes in steps of about 440 Hz, which would make fine corrections fail. OpenWebRX is unaware of it and nothing needs restarting. Cost: about 3% of one CPU core at 1 MS/s.
 
 Safeguards:
 - **50 Hz threshold:** smaller errors are not corrected.
