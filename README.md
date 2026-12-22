@@ -21,6 +21,7 @@ Protecciones incluidas:
 - **Saltos de más de 1 kHz:** tienen que confirmarse con una segunda medida antes de aplicarse.
 - **Calidad mínima:** si la baliza no se ve clara (SNR de la medida < 20 dB), mantiene la última corrección buena.
 - **Memoria:** guarda la corrección en `/var/lib/qo100-lock/state.json` y la reutiliza al reiniciar.
+- **Recuperación automática:** si `rtl_tcp` se cae o deja de enviar datos (por ejemplo, por un microcorte del USB al alimentar el LNB), el proxy envía silencio a OpenWebRX para que no se desconecte, se reconecta solo y restaura la sintonía, la ganancia y el ppm.
 
 ## Requisitos
 
@@ -127,6 +128,18 @@ El orden importa: primero `rtl_tcp` y después el proxy y OpenWebRX. Si arrancas
 
 La corrección de frecuencia guardada se conserva, así que al volver la baliza aparece directamente en su sitio.
 
+## Vigilante de `rtl_tcp` en Windows (opcional)
+
+Si `rtl_tcp` corre en Windows, la carpeta [`windows/`](windows) trae:
+
+- `rtl_tcp_loop.bat`: lanza `rtl_tcp` y lo vuelve a lanzar si se cierra. Ajusta la ruta, la IP y el sample rate, y ejecútalo como tarea programada al arrancar.
+- `instalar_vigilante_rtltcp.ps1`: crea una tarea que, cada minuto, comprueba si `rtl_tcp` tiene un cliente conectado pero no envía datos, que es lo que pasa cuando el dongle se cuelga. Si se repite dos veces seguidas, cierra `rtl_tcp` y el bucle del `.bat` lo relanza. Si la tarea de `rtl_tcp` está parada a propósito, no hace nada.
+
+```powershell
+# PowerShell como administrador
+powershell -ExecutionPolicy Bypass -File .\windows\instalar_vigilante_rtltcp.ps1 -Dir C:\RADIO -TaskName "rtl_tcp QO-100"
+```
+
 ## Desinstalar
 
 ```bash
@@ -161,6 +174,7 @@ Safeguards:
 - **Jumps over 1 kHz:** must be confirmed by a second measurement before being applied.
 - **Minimum measurement SNR (20 dB):** if the beacon isn't clear, the last good correction is kept.
 - **Persistence:** the correction is saved in `/var/lib/qo100-lock/state.json` and reused after a restart.
+- **Automatic recovery:** if `rtl_tcp` dies or stops sending data (for example, after a USB glitch when the LNB is powered up), the proxy feeds silence to OpenWebRX so it doesn't disconnect, reconnects on its own and restores tuning, gain and ppm.
 
 ### Install
 
@@ -207,6 +221,13 @@ The installer also adds a drop-in to `openwebrx.service` so that OpenWebRX waits
    ```
 
 Start `rtl_tcp` first. If OpenWebRX starts while `rtl_tcp` is down, it waits for the proxy, and the proxy waits for `rtl_tcp`, so everything connects on its own as soon as `rtl_tcp` is back. Meanwhile `systemctl start` will not return; that is expected (add `--no-block` if you don't want it to wait). The saved frequency correction is kept.
+
+### `rtl_tcp` watchdog for Windows (optional)
+
+If `rtl_tcp` runs on Windows, the [`windows/`](windows) folder contains:
+
+- `rtl_tcp_loop.bat`: starts `rtl_tcp` and restarts it if it exits.
+- `instalar_vigilante_rtltcp.ps1`: creates a task that checks every minute whether `rtl_tcp` has a client but sends no data (a hung dongle). After two checks in a row it kills `rtl_tcp`, and the `.bat` loop starts it again.
 
 ### Uninstall
 

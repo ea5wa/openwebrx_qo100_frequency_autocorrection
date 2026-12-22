@@ -16,6 +16,9 @@ Que hace:
   sintonia del dongle: el R820T solo sintoniza en saltos de unos 440 Hz.
   OpenWebRX no se entera y no hay que reiniciar nada.
 - Guarda la correccion en STATE_FILE y la reutiliza al reiniciar.
+- Si rtl_tcp se cae o deja de enviar datos (p. ej. un microcorte del USB al
+  alimentar el LNB), se reconecta solo y repite la sintonia, la ganancia y el
+  ppm. Mientras tanto envia silencio a OpenWebRX para que no se desconecte.
 
 Requisitos: Python 3 y numpy (en Ubuntu/Debian: sudo apt install python3-numpy).
 
@@ -53,6 +56,8 @@ CONFIRM_ABOVE = 1000                   # Hz: saltos mayores requieren 2 medidas 
 MAX_CORR = 20000                       # Hz: correccion maxima admitida
 CAPTURE_S = 1.0                        # s de IQ por medida
 MIN_SNR_DB = 20.0                      # calidad minima de la medida
+STALL_S = 5.0                          # s sin datos de rtl_tcp = conexion caida
+RECONNECT_S = 3.0                      # s entre intentos de reconexion a rtl_tcp
 STATE_FILE = os.environ.get("STATE_DIRECTORY", "/var/lib/qo100-lock") + "/state.json"
 # ------------------------------------------------
 
@@ -170,22 +175,34 @@ class Rotator:
         return out.tobytes()
 
 
+# Orden en que se repiten los comandos de rtl_tcp al reconectar (la frecuencia, al final)
+REPLAY_ORDER = [0x02, 0x05, 0x09, 0x0A, 0x03, 0x08, 0x0D, 0x04, 0x06, 0x0E, 0x01]
+HEADER = {"bytes": None}               # cabecera RTL0 de rtl_tcp, guardada para reconexiones
+
+
 class Session:
-    def __init__(self, client, upstream, state):
+    def __init__(self, client, up, state):
         self.client = client
-        self.up = upstream
+        self.up = up                   # socket hacia rtl_tcp (None mientras esta caido)
         self.state = state
         self.alive = True
+        self.up_ok = threading.Event()
+        if up is not None:
+            self.up_ok.set()
         self.req_freq = None
         self.fs = None
+        self.cmds = {}                 # ultimo valor de cada comando, para repetirlo al reconectar
         self.gen = 0
         self.last_tune = time.time()
         self.send_lock = threading.Lock()
+        self.client_lock = threading.Lock()
         self.cap_lock = threading.Lock()
         self.cap_buf = bytearray()
         self.cap_need = 0
         self.cap_done = threading.Event()
         self.rx_total = 0
+        self.last_rx = time.time()      # ultima vez que llegaron datos reales de rtl_tcp
+        self.outage_since = None        # inicio del corte en curso
         self.rot = Rotator()
         self.rot.shift = -state.corr
 
@@ -195,6 +212,8 @@ class Session:
             return
         self.alive = False
         for s in (self.client, self.up):
+            if s is None:
+                continue
             try:
                 s.shutdown(socket.SHUT_RDWR)
             except OSError:
@@ -205,38 +224,119 @@ class Session:
                 pass
         self.cap_done.set()
 
+    def to_client(self, data):
+        with self.client_lock:
+            self.client.sendall(data)
+
     def send_cmd(self, cmd, param):
-        with self.send_lock:
-            self.up.sendall(struct.pack(">BI", cmd, int(param) & 0xFFFFFFFF))
+        """Envia un comando a rtl_tcp si esta conectado (si no, se repetira al reconectar)."""
+        up = self.up
+        if up is None or not self.up_ok.is_set():
+            return
+        try:
+            with self.send_lock:
+                up.sendall(struct.pack(">BI", cmd, int(param) & 0xFFFFFFFF))
+        except OSError:
+            self.drop_upstream("error al enviar comando")
 
     def tune(self):
         self.send_cmd(CMD_SET_FREQ, int(self.req_freq))
         self.gen += 1
         self.last_tune = time.time()
 
+    def drop_upstream(self, why):
+        if not self.up_ok.is_set():
+            return
+        self.up_ok.clear()
+        self.gen += 1                  # invalida una captura en curso
+        self.cap_done.set()
+        up, self.up = self.up, None
+        try:
+            up.close()
+        except Exception:
+            pass
+        if self.outage_since is None:
+            self.outage_since = time.time()
+            log.warning("rtl_tcp caido (%s): enviando silencio a OpenWebRX y reintentando cada %.0f s", why, RECONNECT_S)
+
+    def connect_upstream(self):
+        up = socket.create_connection(UPSTREAM, timeout=5)
+        up.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
+        hdr = recv_exact(up, 12)
+        HEADER["bytes"] = hdr
+        up.settimeout(STALL_S)
+        for cmd in sorted(self.cmds, key=lambda c: REPLAY_ORDER.index(c) if c in REPLAY_ORDER else 5):
+            param = self.cmds[cmd]
+            if cmd == CMD_SET_FREQ:
+                param = int(self.req_freq)
+            up.sendall(struct.pack(">BI", cmd, int(param) & 0xFFFFFFFF))
+        self.rx_total = 0
+        self.rot.odd = b""
+        self.up = up
+        self.gen += 1
+        self.last_tune = time.time()
+        self.up_ok.set()
+
     # ---------- hilos ----------
     def pump_data(self):
-        try:
-            while self.alive:
-                data = self.up.recv(262144)
+        """Lee de rtl_tcp y entrega a OpenWebRX; se reconecta si rtl_tcp cae."""
+        reconnecting = False
+        while self.alive:
+            if not self.up_ok.is_set():
+                try:
+                    self.connect_upstream()
+                    reconnecting = False
+                except OSError:
+                    if not reconnecting:
+                        reconnecting = True
+                    time.sleep(RECONNECT_S)
+                    continue
+            up = self.up
+            try:
+                data = up.recv(262144)
                 if not data:
-                    break
-                raw = data
-                self.client.sendall(self.rot.process(data, self.fs))
-                if self.cap_need > 0:
-                    with self.cap_lock:
-                        if self.cap_need > 0:
-                            start = (self.rx_total % 2) if not self.cap_buf else 0
-                            take = raw[start:start + self.cap_need]
-                            self.cap_buf += take
-                            self.cap_need -= len(take)
-                            if self.cap_need <= 0:
-                                self.cap_done.set()
-                self.rx_total += len(raw)
-        except OSError:
-            pass
-        finally:
-            self.close()
+                    self.drop_upstream("conexion cerrada")
+                    continue
+            except socket.timeout:
+                self.drop_upstream("%.0f s sin datos" % STALL_S)
+                continue
+            except OSError as e:
+                self.drop_upstream(str(e))
+                continue
+            raw = data
+            self.last_rx = time.time()
+            if self.outage_since is not None:
+                log.info("rtl_tcp recuperado tras %.0f s: sintonia, ganancia y ppm restaurados", time.time() - self.outage_since)
+                self.outage_since = None
+            try:
+                self.to_client(self.rot.process(data, self.fs))
+            except OSError:
+                break                  # OpenWebRX se ha ido
+            if self.cap_need > 0:
+                with self.cap_lock:
+                    if self.cap_need > 0:
+                        start = (self.rx_total % 2) if not self.cap_buf else 0
+                        take = raw[start:start + self.cap_need]
+                        self.cap_buf += take
+                        self.cap_need -= len(take)
+                        if self.cap_need <= 0:
+                            self.cap_done.set()
+            self.rx_total += len(raw)
+        self.close()
+
+    def filler(self):
+        """Si no llegan datos de rtl_tcp (caido o colgado), envia silencio para que OpenWebRX no se desconecte."""
+        while self.alive:
+            time.sleep(0.1)
+            if time.time() - self.last_rx < 1.0:
+                continue
+            fs = self.fs or 1024000
+            block = b"\x7f\x80" * int(fs * 0.1)
+            try:
+                self.to_client(block)
+            except OSError:
+                self.close()
+                return
 
     def pump_cmds(self):
         buf = b""
@@ -249,6 +349,7 @@ class Session:
                 while len(buf) >= 5:
                     cmd, param = struct.unpack(">BI", buf[:5])
                     buf = buf[5:]
+                    self.cmds[cmd] = param
                     if cmd == CMD_SET_FREQ:
                         self.req_freq = param
                         self.tune()
@@ -264,6 +365,8 @@ class Session:
             self.close()
 
     def capture(self):
+        if not self.up_ok.is_set():
+            return None
         gen = self.gen
         nbytes = int(self.fs * CAPTURE_S) * 2
         with self.cap_lock:
@@ -285,7 +388,7 @@ class Session:
         while self.alive:
             time.sleep(0.5)
             now = time.time()
-            if now < next_t or self.req_freq is None or self.fs is None:
+            if now < next_t or self.req_freq is None or self.fs is None or not self.up_ok.is_set():
                 continue
             if now - self.last_tune < 1.5:
                 continue
@@ -327,24 +430,12 @@ class Session:
 
     def run(self):
         threads = [threading.Thread(target=f, daemon=True)
-                   for f in (self.pump_data, self.pump_cmds, self.analyzer)]
+                   for f in (self.pump_data, self.pump_cmds, self.analyzer, self.filler)]
         for t in threads:
             t.start()
         for t in threads[:2]:
             t.join()
         self.close()
-
-
-def wait_upstream():
-    """No abrir el puerto hasta que rtl_tcp responda (respeta el orden de arranque)."""
-    while True:
-        try:
-            with socket.create_connection(UPSTREAM, timeout=5):
-                pass
-            return
-        except OSError:
-            log.info("Esperando a rtl_tcp en %s:%d ...", *UPSTREAM)
-            time.sleep(5)
 
 
 def recv_exact(sock, n):
@@ -357,31 +448,60 @@ def recv_exact(sock, n):
     return buf
 
 
+def wait_upstream():
+    """No abrir el puerto hasta que rtl_tcp responda (respeta el orden de arranque)."""
+    while True:
+        try:
+            with socket.create_connection(UPSTREAM, timeout=5) as s:
+                s.settimeout(5)
+                HEADER["bytes"] = recv_exact(s, 12)
+            return
+        except OSError:
+            log.info("Esperando a rtl_tcp en %s:%d ...", *UPSTREAM)
+            time.sleep(5)
+
+
 def main():
     state = LockState()
     wait_upstream()
     srv = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
     srv.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
     srv.bind(LISTEN)
-    srv.listen(1)
+    srv.listen(4)
     log.info("Escuchando en %s:%d -> rtl_tcp %s:%d (baliza %d Hz, LO %d Hz)",
              *LISTEN, *UPSTREAM, BEACON_RF, LNB_LO)
+    current = {"s": None}
     while True:
         client, addr = srv.accept()
         client.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
+        old = current["s"]
+        if old is not None and old.alive:
+            log.info("Nuevo cliente: se cierra la sesion anterior")
+            old.close()
+            time.sleep(0.5)
+        up = None
         try:
-            up = socket.create_connection(UPSTREAM, timeout=10)
-            up.settimeout(None)
+            up = socket.create_connection(UPSTREAM, timeout=5)
             up.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
-            header = recv_exact(up, 12)
-            client.sendall(header)
+            up.settimeout(5)
+            HEADER["bytes"] = recv_exact(up, 12)
+            up.settimeout(STALL_S)
         except OSError as e:
-            log.warning("No se pudo conectar con rtl_tcp: %s", e)
+            log.warning("rtl_tcp no responde (%s): se atiende al cliente y se reintenta", e)
+            if up is not None:
+                up.close()
+            up = None
+        try:
+            client.sendall(HEADER["bytes"] or b"RTL0" + struct.pack(">II", 5, 29))
+        except OSError:
             client.close()
+            if up is not None:
+                up.close()
             continue
         log.info("Cliente %s:%d conectado", *addr)
-        Session(client, up, state).run()
-        log.info("Cliente desconectado")
+        sess = Session(client, up, state)
+        current["s"] = sess
+        threading.Thread(target=lambda s=sess: (s.run(), log.info("Cliente desconectado")), daemon=True).start()
 
 
 if __name__ == "__main__":
