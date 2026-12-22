@@ -8,6 +8,8 @@ Los LNB y los RTL-SDR económicos derivan con la temperatura: unas pocas ppm del
 
 Lo uso en mi receptor público **[sdr.ea5wa.com](https://sdr.ea5wa.com)**. Explicación completa del montaje: [ea5wa.com](https://www.ea5wa.com/rtl-sdr/sdr-qo-100-openwebrx).
 
+> 📘 **¿Empiezas desde cero?** Sigue la [guía de instalación paso a paso](GUIA.md): RTL-SDR y rtl_tcp en Windows, máquina virtual, OpenWebRX+, corrección automática y publicación en internet.
+
 ## Cómo funciona
 
 ![Esquema del sistema](docs/arquitectura_es.svg)
@@ -162,6 +164,8 @@ Automatic QO-100 beacon lock for [OpenWebRX](https://github.com/jketterl/openweb
 Cheap LNBs and RTL-SDR dongles drift with temperature: a few ppm on the 9750 MHz oscillator become kHz on the IF, so the beacon wanders across the waterfall during the day. SDR Console solves this with its beacon lock; OpenWebRX has nothing similar. This small proxy adds it.
 
 Running on my public receiver **[sdr.ea5wa.com](https://sdr.ea5wa.com)**.
+
+> 📘 A step-by-step [installation guide from scratch](GUIA.md) is available in Spanish.
 
 ### How it works
 
