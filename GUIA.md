@@ -4,22 +4,27 @@
 
 **Guía de instalación paso a paso, desde cero.** Al terminar tendrás un receptor de QO-100 que cualquiera puede abrir en el navegador, con la baliza siempre en su sitio aunque el LNB se desafine con el frío o el calor.
 
-Puedes ver uno funcionando en [sdr.ea5wa.com](https://sdr.ea5wa.com). Todo el software es libre; el código de la corrección automática está en [github.com/ea5wa/openwebrx_qo100_frequency_autocorrection](https://github.com/ea5wa/openwebrx_qo100_frequency_autocorrection).
+Puedes ver uno funcionando en [sdr.ea5wa.com](https://sdr.ea5wa.com). Todo el software es libre, y el código de la corrección automática está en GitHub: [github.com/ea5wa/openwebrx_qo100_frequency_autocorrection](https://github.com/ea5wa/openwebrx_qo100_frequency_autocorrection).
 
 ### Qué vas a necesitar
 
-- **Antena para QO-100** con su **LNB** (oscilador local de 9750 MHz) y su alimentación (inyector o bias-T).
-- **Un RTL-SDR** conectado a la bajada del LNB. Sirve uno genérico.
-- **Un PC con Windows** donde enchufar el RTL-SDR y que pueda quedarse encendido. Con 8 GB de RAM va sobrado.
-- **Conexión a internet** en ese PC.
+- Antena para QO-100 con su LNB (oscilador local de 9750 MHz) y su alimentación (inyector o bias-T). Yo he utilizado el LNB Bullseye.
+- Un RTL-SDR v3 o v4 conectado a la bajada del LNB. Sirve también uno genérico.
+- Un PC con Windows donde enchufar el RTL-SDR y que pueda quedarse encendido. Con 8 GB de RAM va sobrado.
+- Conexión a internet en ese PC.
 - Unas dos horas, la mayor parte esperando a que se instalen cosas.
 
 ### Cómo funciona, en pocas palabras
 
-1. El RTL-SDR convierte la señal del LNB en datos.
-1. En Windows, un programa llamado *rtl_tcp* reparte esos datos por la red.
-1. En el mismo PC, dentro de una **máquina virtual** con Linux (un "ordenador dentro del ordenador"), funciona *OpenWebRX*, que dibuja la cascada y saca el audio en el navegador.
-1. Entre los dos, un pequeño programa vigila la **baliza central de 10489,750 MHz** cada 30 segundos y corrige la deriva del LNB.
+1. **La antena recibe el satélite.** La parábola con el LNB capta las señales de QO-100 y las baja a una frecuencia más manejable, en torno a 739 MHz.
+2. **Un pequeño receptor USB las convierte en datos.** El RTL-SDR, un «pincho» USB muy económico, va enchufado al PC con Windows y convierte la señal de radio en datos digitales.
+3. **Un programa reparte esos datos por la red local.** En ese PC funciona *rtl_tcp*, que ofrece los datos del pincho a otros programas, como un grifo al que cualquiera puede conectar una manguera. Arranca solo al encender el PC.
+4. **Un «ordenador dentro del ordenador» monta la web.** En el mismo PC hay una máquina virtual con Ubuntu Linux, que es como tener un segundo ordenador independiente dentro del primero. Allí funciona *OpenWebRX+*, que convierte esos datos en la cascada y el audio que ves y oyes en el navegador.
+5. **Un vigilante corrige la deriva.** Entre *rtl_tcp* y *OpenWebRX+*, un pequeño programa se fija cada 30 segundos en la baliza central de 10489,750 MHz, una señal de referencia que emite el propio satélite, y corrige la frecuencia para que todo quede siempre en su sitio.
+6. **Un túnel lo saca a internet.** Un servicio de Cloudflare publica la web (en mi caso, sdr.ea5wa.com) sin abrir puertos en el router, lo que es más sencillo y más seguro.
+7. **Todo arranca y se recupera solo.** Si se va la luz o algo se cuelga, el sistema vuelve a ponerse en marcha sin tocar nada.
+
+**Resultado:** cualquiera puede abrir el receptor en el navegador y escuchar QO-100, sin instalar nada.
 
 ![Esquema del sistema: el RTL-SDR en Windows, y OpenWebRX con la corrección automática en la máquina virtual.](docs/arquitectura_es.svg)
 
