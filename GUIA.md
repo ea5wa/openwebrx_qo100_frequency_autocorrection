@@ -179,7 +179,7 @@ En *General settings*, pon tu indicativo, ubicación y locator. En la sección *
 
 ### 5.2 Calibrar el dongle una vez (importante)
 
-La corrección automática busca la baliza en un margen de ±5 kHz. Un RTL-SDR genérico suele estar desviado bastante más (en mi caso, 34 kHz), así que primero hay que hacer una calibración gruesa a mano:
+La corrección automática busca la baliza en un margen de ±12 kHz. Un RTL-SDR genérico suele estar desviado bastante más (en mi caso, 34 kHz), así que primero hay que hacer una calibración gruesa a mano:
 
 1. En *SDR devices and profiles*, crea un dispositivo de tipo **RTL-SDR device (via rtl_tcp)** con *Remote IP and Port* = **192.168.1.100:1234**. ⚠️ **Es temporal:** conecta directo a rtl_tcp, sin la corrección, solo para calibrar. En el paso 5.3 lo cambiarás.
 1. Crea un perfil con *Center frequency* **10,4898 GHz**, *Sample rate* **960 kS/s** y, en las opciones adicionales, *Oscillator offset* **−9,75 GHz**.

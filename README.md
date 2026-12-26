@@ -21,7 +21,8 @@ Lo uso en mi receptor público **[sdr.ea5wa.com](https://sdr.ea5wa.com)**. Expli
 Protecciones incluidas:
 - **Umbral de 50 Hz:** no corrige por menos.
 - **Saltos de más de 1 kHz:** tienen que confirmarse con una segunda medida antes de aplicarse.
-- **Calidad mínima:** si la baliza no se ve clara (SNR de la medida < 20 dB), mantiene la última corrección buena.
+- **Margen de búsqueda de ±12 kHz:** encuentra la baliza aunque el LNB haya derivado mucho mientras nadie escuchaba.
+- **Calidad mínima:** si la baliza no se ve clara (SNR de la medida < 30 dB), mantiene la última corrección buena y no se engancha a otra señal.
 - **Memoria:** guarda la corrección en `/var/lib/qo100-lock/state.json` y la reutiliza al reiniciar.
 - **Recuperación automática:** si `rtl_tcp` se cae o deja de enviar datos (por ejemplo, por un microcorte del USB al alimentar el LNB), el proxy envía silencio a OpenWebRX para que no se desconecte, se reconecta solo y restaura la sintonía, la ganancia y el ppm.
 
@@ -176,7 +177,8 @@ The proxy sits between OpenWebRX and `rtl_tcp` and passes IQ samples through unt
 Safeguards:
 - **50 Hz threshold:** smaller errors are not corrected.
 - **Jumps over 1 kHz:** must be confirmed by a second measurement before being applied.
-- **Minimum measurement SNR (20 dB):** if the beacon isn't clear, the last good correction is kept.
+- **±12 kHz search range:** finds the beacon even if the LNB drifted a lot while nobody was listening.
+- **Minimum measurement SNR (30 dB):** if the beacon isn't clear, the last good correction is kept, so it does not lock onto another signal.
 - **Persistence:** the correction is saved in `/var/lib/qo100-lock/state.json` and reused after a restart.
 - **Automatic recovery:** if `rtl_tcp` dies or stops sending data (for example, after a USB glitch when the LNB is powered up), the proxy feeds silence to OpenWebRX so it doesn't disconnect, reconnects on its own and restores tuning, gain and ppm.
 

@@ -51,11 +51,11 @@ BEACON_RF = 10_489_750_000             # baliza PSK central
 BEACON_HW = BEACON_RF - LNB_LO         # 739 750 000 Hz en coordenadas de OpenWebRX
 INTERVAL = 30                          # s entre medidas
 THRESHOLD = 50                         # Hz: no corregir por debajo
-SEARCH = 5000                          # Hz: margen de busqueda alrededor de la baliza
+SEARCH = 12000                         # Hz: margen de busqueda alrededor de la baliza
 CONFIRM_ABOVE = 1000                   # Hz: saltos mayores requieren 2 medidas coherentes
 MAX_CORR = 20000                       # Hz: correccion maxima admitida
 CAPTURE_S = 1.0                        # s de IQ por medida
-MIN_SNR_DB = 20.0                      # calidad minima de la medida
+MIN_SNR_DB = 30.0                      # calidad minima de la medida
 STALL_S = 5.0                          # s sin datos de rtl_tcp = conexion caida
 RECONNECT_S = 3.0                      # s entre intentos de reconexion a rtl_tcp
 STATE_FILE = os.environ.get("STATE_DIRECTORY", "/var/lib/qo100-lock") + "/state.json"
