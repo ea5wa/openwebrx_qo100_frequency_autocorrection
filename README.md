@@ -136,7 +136,7 @@ La corrección de frecuencia guardada se conserva, así que al volver la baliza 
 Si `rtl_tcp` corre en Windows, la carpeta [`windows/`](windows) trae:
 
 - `rtl_tcp_loop.bat`: lanza `rtl_tcp` y lo vuelve a lanzar si se cierra. Ajusta la ruta, la IP y el sample rate, y ejecútalo como tarea programada al arrancar.
-- `instalar_vigilante_rtltcp.ps1`: crea una tarea que, cada minuto, comprueba si `rtl_tcp` tiene un cliente conectado pero no envía datos, que es lo que pasa cuando el dongle se cuelga. Si se repite dos veces seguidas, cierra `rtl_tcp` y el bucle del `.bat` lo relanza. Si la tarea de `rtl_tcp` está parada a propósito, no hace nada.
+- `instalar_vigilante_rtltcp.ps1`: crea una tarea que comprueba cada pocos segundos si `rtl_tcp` tiene un cliente conectado pero no envía datos, que es lo que pasa cuando el dongle se cuelga. Tras tres medidas malas, cierra `rtl_tcp` y el bucle del `.bat` lo relanza. Si la tarea de `rtl_tcp` está parada a propósito, no hace nada.
 
 ```powershell
 # PowerShell como administrador
@@ -233,7 +233,7 @@ Start `rtl_tcp` first. If OpenWebRX starts while `rtl_tcp` is down, it waits for
 If `rtl_tcp` runs on Windows, the [`windows/`](windows) folder contains:
 
 - `rtl_tcp_loop.bat`: starts `rtl_tcp` and restarts it if it exits.
-- `instalar_vigilante_rtltcp.ps1`: creates a task that checks every minute whether `rtl_tcp` has a client but sends no data (a hung dongle). After two checks in a row it kills `rtl_tcp`, and the `.bat` loop starts it again.
+- `instalar_vigilante_rtltcp.ps1`: creates a task that checks every few seconds whether `rtl_tcp` has a client but sends no data (a hung dongle). After three bad readings it kills `rtl_tcp`, and the `.bat` loop starts it again.
 
 ### Uninstall
 
